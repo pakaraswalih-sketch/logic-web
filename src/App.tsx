@@ -4,10 +4,10 @@ import { EditableText } from './components/EditableText';
 import { EditableHTML } from './components/EditableHTML';
 import { AdminInspector } from './components/AdminInspector';
 import { supabase } from './lib/supabaseClient';
-import { logActivity } from './lib/adminService';
+import { logActivity, getLessons } from './lib/adminService';
+import { startHeartbeat } from './lib/heartbeat';
 import { createRoot } from 'react-dom/client';
 import { DIFFICULTY_COLORS } from './constants';
-import { getLessons } from './lib/adminService';
 import { Lesson, LessonContent, QuizQuestion, ChatMessage, Tab } from './types';
 import * as GeminiService from './services/geminiService';
 import { 
@@ -1060,6 +1060,9 @@ export default function App() {
     // Fetch lessons from Supabase
     fetchLessons();
 
+    // Start heartbeat to keep Supabase free tier alive
+    const stopHeartbeat = startHeartbeat();
+
     // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === 'SIGNED_OUT') {
@@ -1070,7 +1073,10 @@ export default function App() {
         setActiveLevel('Beginner');
       }
     });
-    return () => subscription.unsubscribe();
+    return () => {
+      subscription.unsubscribe();
+      stopHeartbeat();
+    };
   }, []);
 
   // ── Auth handlers ────────────────────────────────────────────────────────
